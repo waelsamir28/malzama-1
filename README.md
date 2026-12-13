@@ -65,7 +65,19 @@ npm run build && npm start
 
 **التنزيل:** صفحة **Releases** في المستودع → إصدار `desktop-latest` (يُحدَّث تلقائيًا مع كل بناء ناجح)، أو من صفحة run الخاص بـ workflow (قسم Artifacts).
 
-**ما يفعله الـ workflow:** تثبيت التبعيات ← `next build` (standalone) ← تجهيز `server.js` ← `electron-builder` (Setup + Portable) ← رفع الملفات كـ Artifacts وإصدار Release.
+**ما يفعله الـ workflow:** تثبيت التبعيات ← توليد أصول المثبت (أيقونات/بانرات) ← تجهيز شهادة التوقيع ← `next build` (standalone) ← تجهيز `server.js` ← `electron-builder` (Setup + Portable) ← **توقيع رقمي على الملفات (signtool + timestamp)** ← رفع الملفات كـ Artifacts وإصدار Release.
+
+**المثبت الاحترافي (NSIS):**
+- **هيدر مصور** أعلى كل الصفحات (بانر كحلي بالشعار وشريط ألوان) — `build-resources/installerHeader.bmp`.
+- **صفحة ترحيب** بشعار جانبي + نصوص فوتر (الدعم الفني + حقوق النشر) — `build-resources/installerSidebar.bmp`.
+- **صفحة ختام** بنفس التوقيع البصري + خيار تشغيل البرنامج.
+- **أيقونة تثبيت مخصصة** متعددة المقاسات (16→256) للمثبت والإلغاء — `build-resources/installerIcon.ico`.
+- **شاشة استخراج** للنسخة المحمولة — `build-resources/installerSplash.bmp`.
+- كل الأصول تُولَّد آليًا من اللوجو الأساسي عبر `npm run installer:assets`.
+
+**التوقيع الرقمي:** يعمل الـ workflow بوضعين:
+1. **توقيع ذاتي افتراضي** — الملفات موقّعة رقميًا بشهادة `CN=MALZAMA` (تحذير SmartScreen يبقى ظاهرًا لأن الشهادة غير موثوقة عالميًا).
+2. **شهادة موثوقة (اختياري):** أضف سرّي المستودع `SIGNING_PFX_BASE64` (شهادة PFX موقوتة base64) و`SIGNING_PFX_PASSWORD` — عندها يوقّع الـ workflow بشهادتك ويتحقق منها، ويختفي تحذير SmartScreen بعد بناء السمعة.
 
 **قاعدة البيانات المدمجة:** التطبيق ينشئ ملف `malzama.db` واحدًا داخل مجلد بيانات المستخدم (`%APPDATA%\MALZAMA\`) عند أول تشغيل — بدون أي تثبيت خارجي، والنسخ الاحتياطي متاح من داخل الإعدادات (JSON).
 

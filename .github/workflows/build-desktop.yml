@@ -25,6 +25,40 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Generate installer assets (icons, header, sidebar, splash)
+        run: node scripts/make-installer-assets.mjs
+
+      - name: Prepare code-signing certificate
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "malzama-signing.pfx"
+          if ($env:SIGNING_PFX_BASE64) {
+            # شهادة توقيع حقيقية من إعدادات المستودع ( Secrets )
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
+            $pass = $env:SIGNING_PFX_PASSWORD
+            "SIGNING_MODE=provided" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            # توقيع ذاتي (موقّع رقمياً — للمشاهدة الافتراضية تحتاج شهادة موثوقة)
+            $cert = New-SelfSignedCertificate `
+              -Type CodeSigningCert `
+              -Subject "CN=MALZAMA" `
+              -FriendlyName "MALZAMA Code Signing" `
+              -CertStoreLocation Cert:\CurrentUser\My `
+              -NotAfter (Get-Date).AddYears(3)
+            $pass = "malzama-signing"
+            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString -String $pass -Force -AsPlainText) | Out-Null
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+            "SIGNING_MODE=self-signed" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          "SIGNING_PFX_PATH=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNING_PFX_PASS=$pass" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # electron-builder يقرأ CSC_LINK/CSC_KEY_PASSWORD تلقائياً لتوقيع التطبيق الداخلي
+          "CSC_LINK=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CSC_KEY_PASSWORD=$pass" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Build Next.js (standalone)
         run: npm run build
         env:
@@ -36,6 +70,30 @@ jobs:
 
       - name: Package Windows installers (Setup + Portable)
         run: npx electron-builder --win --x64 --publish never
+
+      - name: Sign final executables (signtool + timestamp)
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -like "*\x64\*" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found in Windows SDK" }
+          $targets = Get-ChildItem release/dist/*.exe
+          if (-not $targets) { throw "no executables found in release/dist" }
+          foreach ($file in $targets) {
+            & $signtool.FullName sign /f $env:SIGNING_PFX_PATH /p $env:SIGNING_PFX_PASS `
+              /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signing failed: $($file.Name)" }
+            Write-Host "signed: $($file.Name)"
+          }
+          if ($env:SIGNING_MODE -eq "provided") {
+            foreach ($file in $targets) {
+              & $signtool.FullName verify /pa $file.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signature verification failed: $($file.Name)" }
+            }
+            Write-Host "all signatures verified against trusted root"
+          }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -55,5 +113,5 @@ jobs:
             gh release create desktop-latest release/dist/*.exe \
               --prerelease \
               --title "MALZAMA Desktop (Windows x64)" \
-              --notes "تطبيق MALZAMA لويندوز x64 — مثبّت (Setup) ونسخة Portable، بقاعدة بيانات SQLite مدمجة داخل التطبيق. لا يحتاج تثبيت أي قواعد بيانات."
+              --notes "تطبيق MALZAMA لويندوز x64 — مثبّت (Setup) بتصميم هيدر/فوتر وشعار، ونسخة Portable، بقاعدة بيانات SQLite مدمجة وتوقيع رقمي على الملفات."
           fi

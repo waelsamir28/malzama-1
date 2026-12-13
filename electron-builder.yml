@@ -3,6 +3,7 @@ productName: MALZAMA
 copyright: Copyright © 2026 م/ وائل الجمال
 
 directories:
+  buildResources: build-resources
   output: release/dist
 
 # كل ملفات التطبيق: server.js + .next + electron + التبعيات الإنتاجية (تُجمع آلياً من package.json)
@@ -28,6 +29,12 @@ win:
       arch: [x64]
 
 nsis:
+  # صفحة ترحيب + نصوص فوتر + هيدر مصور + أيقونات مخصصة (كلها من build-resources/)
+  include: installer.nsh
+  installerIcon: installerIcon.ico
+  uninstallerIcon: uninstallerIcon.ico
+  installerHeader: installerHeader.bmp
+  installerSidebar: installerSidebar.bmp
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
@@ -38,4 +45,5 @@ nsis:
   artifactName: MALZAMA-Setup-${version}-x64.exe
 
 portable:
+  splashImage: build-resources/installerSplash.bmp
   artifactName: MALZAMA-Portable-${version}-x64.exe

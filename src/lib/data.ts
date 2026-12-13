@@ -27,6 +27,21 @@ import { ensureSeeded } from "@/db/seed";
 import { calculatePrice, type PricingBreakdown, type PricingConfig } from "@/lib/pricing";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
+/** بداية اليوم بالتوقيت المحلي (ميلي ثانية) — محاكاة current_date في SQL. */
+function startOfTodayMs(): number {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** تاريخ اليوم بصيغة YYYY-MM-DD بالتوقيت المحلي. */
+function todayIsoDate(): string {
+  const d = new Date();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
 export async function getSettings(): Promise<Settings> {
   await ensureSeeded();
   const rows = await db.select().from(settings).limit(1);
@@ -170,8 +185,8 @@ export async function getTeachers() {
       notes: teachers.notes,
       color: teachers.color,
       createdAt: teachers.createdAt,
-      booksCount: sql<number>`count(distinct ${books.id})::int`,
-      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)::int`,
+      booksCount: sql<number>`count(distinct ${books.id})`,
+      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)`,
     })
     .from(teachers)
     .leftJoin(books, eq(books.teacherId, teachers.id))
@@ -184,38 +199,38 @@ export async function getDashboard() {
   await ensureSeeded();
   const [bookStats] = await db
     .select({
-      booksCount: sql<number>`count(*)::int`,
-      pages: sql<number>`coalesce(sum(${books.pages}), 0)::int`,
-      favorites: sql<number>`count(*) filter (where ${books.favorite})::int`,
+      booksCount: sql<number>`count(*)`,
+      pages: sql<number>`coalesce(sum(${books.pages}), 0)`,
+      favorites: sql<number>`count(*) filter (where ${books.favorite})`,
     })
     .from(books);
 
   const [partStats] = await db
-    .select({ partsCount: sql<number>`count(*)::int` })
+    .select({ partsCount: sql<number>`count(*)` })
     .from(bookParts);
 
   const [orderStats] = await db
     .select({
-      total: sql<number>`count(*)::int`,
-      open: sql<number>`count(*) filter (where ${orders.status} in ('new','review','printing'))::int`,
-      revenue: sql<number>`coalesce(sum(${orders.total}), 0)::float`,
-      today: sql<number>`count(*) filter (where ${orders.createdAt} >= current_date)::int`,
+      total: sql<number>`count(*)`,
+      open: sql<number>`count(*) filter (where ${orders.status} in ('new','review','printing'))`,
+      revenue: sql<number>`coalesce(sum(${orders.total}), 0)`,
+      today: sql<number>`count(*) filter (where ${orders.createdAt} >= ${startOfTodayMs()})`,
     })
     .from(orders);
 
   const [invoiceStats] = await db
     .select({
-      revenue: sql<number>`coalesce(sum(${invoices.total}), 0)::float`,
-      paid: sql<number>`coalesce(sum(${invoices.paid}), 0)::float`,
-      due: sql<number>`coalesce(sum(${invoices.due}), 0)::float`,
-      count: sql<number>`count(*)::int`,
+      revenue: sql<number>`coalesce(sum(${invoices.total}), 0)`,
+      paid: sql<number>`coalesce(sum(${invoices.paid}), 0)`,
+      due: sql<number>`coalesce(sum(${invoices.due}), 0)`,
+      count: sql<number>`count(*)`,
     })
     .from(invoices);
 
   const [printStats] = await db
     .select({
-      active: sql<number>`count(*) filter (where ${printJobs.status} in ('prepared','opened','printing','confirmed'))::int`,
-      done: sql<number>`count(*) filter (where ${printJobs.status} = 'completed')::int`,
+      active: sql<number>`count(*) filter (where ${printJobs.status} in ('prepared','opened','printing','confirmed'))`,
+      done: sql<number>`count(*) filter (where ${printJobs.status} = 'completed')`,
     })
     .from(printJobs);
 
@@ -244,7 +259,7 @@ export async function getDashboard() {
     .limit(5);
 
   const [basketStats] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(basketItems);
 
   return {
@@ -485,8 +500,8 @@ export async function getReports() {
     .select({
       name: teachers.name,
       color: teachers.color,
-      booksCount: sql<number>`count(${books.id})::int`,
-      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)::int`,
+      booksCount: sql<number>`count(${books.id})`,
+      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)`,
     })
     .from(teachers)
     .leftJoin(books, eq(books.teacherId, teachers.id))
@@ -501,14 +516,14 @@ export async function getReports() {
 
   const [paperUsage] = await db
     .select({
-      sheets: sql<number>`coalesce(sum(ceil(${orderItems.pages} / 2.0) * ${orderItems.quantity}), 0)::int`,
+      sheets: sql<number>`coalesce(sum(((${orderItems.pages} + 1) / 2) * ${orderItems.quantity}), 0)`,
     })
     .from(orderItems);
 
   const pagesBySubject = await db
     .select({
       subject: subjects.name,
-      pages: sql<number>`coalesce(sum(${books.pages}), 0)::int`,
+      pages: sql<number>`coalesce(sum(${books.pages}), 0)`,
     })
     .from(books)
     .leftJoin(subjects, eq(books.subjectId, subjects.id))
@@ -517,16 +532,16 @@ export async function getReports() {
 
   const [totals] = await db
     .select({
-      total: sql<number>`coalesce(sum(${invoices.total}), 0)::float`,
-      paid: sql<number>`coalesce(sum(${invoices.paid}), 0)::float`,
-      due: sql<number>`coalesce(sum(${invoices.due}), 0)::float`,
+      total: sql<number>`coalesce(sum(${invoices.total}), 0)`,
+      paid: sql<number>`coalesce(sum(${invoices.paid}), 0)`,
+      due: sql<number>`coalesce(sum(${invoices.due}), 0)`,
     })
     .from(invoices);
 
   const lateOrders = await db
     .select()
     .from(orders)
-    .where(and(sql`${orders.status} in ('new','review','printing')`, sql`${orders.dueDate} < current_date::text`))
+    .where(and(sql`${orders.status} in ('new','review','printing')`, sql`${orders.dueDate} < ${todayIsoDate()}`))
     .limit(6);
 
   return {

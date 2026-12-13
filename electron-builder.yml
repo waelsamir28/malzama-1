@@ -1,0 +1,41 @@
+appId: com.malzama.desktop
+productName: MALZAMA
+copyright: Copyright © 2026 م/ وائل الجمال
+
+directories:
+  output: release/dist
+
+# كل ملفات التطبيق: server.js + .next + electron + التبعيات الإنتاجية (تُجمع آلياً من package.json)
+files:
+  - "server.js"
+  - ".next/**/*"
+  - "!**/.next/standalone{,/**/*}"
+  - "!**/.next/cache{,/**/*}"
+  - "!**/*.map"
+  - "electron/**/*"
+
+# better-sqlite3 بنسخة N-API جاهزة لكل المنصات — لا حاجة لإعادة بناء الوحدات النمطية.
+npmRebuild: false
+# ملفات مباشرة على القرص — أبسط وأكثر موثوقية مع تشغيل server.js كعملية منفصلة.
+asar: false
+
+win:
+  icon: electron/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MALZAMA
+  uninstallDisplayName: MALZAMA
+  artifactName: MALZAMA-Setup-${version}-x64.exe
+
+portable:
+  artifactName: MALZAMA-Portable-${version}-x64.exe

@@ -702,15 +702,15 @@ export async function createBackup(fd: FormData) {
   await ensureSeeded();
   const kind = str(fd, "kind", "manual");
   const [settingsRow] = await db.select().from(settings).limit(1);
-  const counts = await db.execute(sql`
+  const countRows = (await db.all(sql`
     select
       (select count(*) from books) as books,
       (select count(*) from orders) as orders,
       (select count(*) from invoices) as invoices,
       (select count(*) from customers) as customers,
       (select count(*) from inventory_items) as inventory
-  `);
-  const row = (counts.rows[0] ?? {}) as Record<string, string | number>;
+  `)) as Record<string, string | number>[];
+  const row = countRows[0] ?? {};
   const payload = {
     createdAt: new Date().toISOString(),
     settings: settingsRow ?? null,

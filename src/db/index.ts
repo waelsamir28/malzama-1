@@ -1,24 +1,38 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+import { applyMigrations } from "./migrate";
 
-const databaseUrl = process.env.DATABASE_URL;
+/**
+ * قاعدة بيانات SQLite مدمجة (ملف واحد).
+ * - في تطبيق سطح المكتب يمرّر Electron مسار الملف عبر MALZAMA_DB_PATH
+ *   داخل مجلد بيانات المستخدم.
+ * - في التطوير يُنشأ الملف داخل ./data/malzama.db
+ */
+function resolveDbPath(): string {
+  const fromEnv = process.env.MALZAMA_DB_PATH?.trim();
+  if (fromEnv) return fromEnv;
+  const dir = path.join(process.cwd(), "data");
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, "malzama.db");
+}
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+function openDatabase(): Database.Database {
+  const dbPath = resolveDbPath();
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const sqlite = new Database(dbPath);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  applyMigrations(sqlite);
+  return sqlite;
 }
 
 const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
+  __malzamaSqlite?: Database.Database;
 };
 
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
+export const sqlite = globalForDb.__malzamaSqlite ?? openDatabase();
+globalForDb.__malzamaSqlite = sqlite;
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
-}
-
-export const db = drizzle(pool);
+export const db = drizzle(sqlite);

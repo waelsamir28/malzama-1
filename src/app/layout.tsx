@@ -4,6 +4,9 @@ import "./globals.css";
 import { Shell } from "@/components/Shell";
 import { getDashboard, getSettings } from "@/lib/data";
 
+// كل الصفحات تُبنى عند الطلب — قاعدة البيانات تُفتح لحظياً بدون بذر أثناء التجميع.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "MALZAMA — مكتبتك التعليمية في مكان واحد",
   description:

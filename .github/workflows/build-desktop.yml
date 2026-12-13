@@ -1,0 +1,59 @@
+name: Build Desktop EXE
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build Next.js (standalone)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Prepare server entry
+        shell: bash
+        run: cp .next/standalone/server.js server.js
+
+      - name: Package Windows installers (Setup + Portable)
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MALZAMA-Windows-x64
+          path: release/dist/*.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (desktop-latest)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view desktop-latest >/dev/null 2>&1; then
+            gh release upload desktop-latest release/dist/*.exe --clobber
+          else
+            gh release create desktop-latest release/dist/*.exe \
+              --prerelease \
+              --title "MALZAMA Desktop (Windows x64)" \
+              --notes "تطبيق MALZAMA لويندوز x64 — مثبّت (Setup) ونسخة Portable، بقاعدة بيانات SQLite مدمجة داخل التطبيق. لا يحتاج تثبيت أي قواعد بيانات."
+          fi

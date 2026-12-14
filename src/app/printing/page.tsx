@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { PrinterPicker } from "@/components/PrinterPicker";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { createPrintJob, updatePrintStatus } from "@/lib/actions";
 import { getLibraryBooks, getPrintJobs, getSettings } from "@/lib/data";
@@ -87,7 +88,7 @@ export default async function PrintingPage() {
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
                   <span className="label">الطابعة</span>
-                  <input name="printer" className="input" defaultValue={settings.defaultPrinter} />
+                  <PrinterPicker name="printer" defaultValue={settings.defaultPrinter} placeholder="اختر طابعة Windows" />
                 </label>
                 <label className="block">
                   <span className="label">عدد النسخ</span>

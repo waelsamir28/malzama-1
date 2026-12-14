@@ -43,7 +43,6 @@ export default async function SalesPage() {
                 <thead>
                   <tr>
                     <th>الفاتورة</th>
-                    <th>العميل</th>
                     <th>النوع</th>
                     <th>الإجمالي</th>
                     <th>المدفوع</th>
@@ -60,10 +59,6 @@ export default async function SalesPage() {
                       <tr key={invoice.id}>
                         <td>
                           <Link href={`/sales/${invoice.id}`} className="font-black text-royal hover:underline" dir="ltr">{invoice.invoiceNumber}</Link>
-                        </td>
-                        <td>
-                          <p className="font-bold">{invoice.customerName}</p>
-                          <p className="muted text-[10px]">{invoice.customerPhone ?? "—"}</p>
                         </td>
                         <td><Badge tone={invoice.paymentType === "cash" ? "emerald" : "amber"}>{invoice.paymentType === "cash" ? "نقدي" : "آجل"}</Badge></td>
                         <td className="font-extrabold">{egp(invoice.total, settings.currency)}</td>

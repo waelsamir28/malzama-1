@@ -1,17 +1,27 @@
-/**
- * MALZAMA Pricing Engine
- * محرك تسعير مستقل وقابل للاختبار: الورق + الطباعة + التجليد + الهالك + الخصم + التقريب.
- */
+/* محرك التسعير — نسخة v2:
+   سعر الصفحة (أبيض/أسود أو لون) + نوع التجليد لكل سطر (بدون غلاف/ورق/هالك).
+   الخصم والتقريب كما كانا. */
 
 export type RoundingMode = "none" | "0.25" | "0.5" | "1";
 
+/** العميل يختار نوع تجليد واحد لكل طبعة: بدون، غلاف+تدبيس، أو تكعيب سلك. */
+export type BindingType = "none" | "cover_staple" | "spiral";
+
+export const BINDING_TYPES: { value: BindingType; label: string }[] = [
+  { value: "none", label: "بدون تجليد" },
+  { value: "cover_staple", label: "غلاف + تدبيس" },
+  { value: "spiral", label: "تكعيب سلك" },
+];
+
+export function bindingLabel(value: string): string {
+  return BINDING_TYPES.find((item) => item.value === value)?.label ?? "بدون تجليد";
+}
+
 export interface PricingConfig {
-  paperPrice: number;
   printBwPrice: number;
   printColorPrice: number;
-  bindingPrice: number;
-  coverPrice: number;
-  wastagePercent: number;
+  coverStaplePrice: number;
+  spiralPrice: number;
   discountPercent: number;
   rounding: RoundingMode;
 }
@@ -19,100 +29,65 @@ export interface PricingConfig {
 export interface PricingInput {
   pages: number;
   copies?: number;
-  sides?: "single" | "double";
   colorMode?: "bw" | "color";
-  binding?: boolean;
-  cover?: boolean;
+  binding?: BindingType;
+  /** خصم يدوي (جنيه) يُضاف إلى الخصم النسبي */
   manualDiscount?: number;
 }
 
 export interface PricingBreakdown {
   pages: number;
   copies: number;
-  sides: "single" | "double";
-  colorMode: "bw" | "color";
+  /** أوراق الطباعة (تقريب للأعلى للوجهين) — للاستهلاك من المخزون */
   sheets: number;
   printCost: number;
-  paperCost: number;
   bindingCost: number;
-  coverCost: number;
-  wastage: number;
   subtotal: number;
   discount: number;
   total: number;
-  rounding: RoundingMode;
 }
 
-export const defaultPricing: PricingConfig = {
-  paperPrice: 0.9,
-  printBwPrice: 0.35,
-  printColorPrice: 1.5,
-  bindingPrice: 7,
-  coverPrice: 4,
-  wastagePercent: 3,
-  discountPercent: 0,
-  rounding: "0.25",
-};
+export function bindingPrice(config: PricingConfig, binding: BindingType): number {
+  if (binding === "cover_staple") return config.coverStaplePrice;
+  if (binding === "spiral") return config.spiralPrice;
+  return 0;
+}
 
-export function roundPrice(value: number, mode: RoundingMode = "0.25"): number {
-  if (!Number.isFinite(value)) return 0;
-  if (mode === "none") return Math.round(value * 100) / 100;
-  let step = 1;
-  if (mode === "0.25") step = 0.25;
-  else if (mode === "0.5") step = 0.5;
+export function applyRounding(value: number, mode: RoundingMode): number {
+  if (mode === "none") return value;
+  const step = Number(mode);
+  if (!step) return value;
   return Math.round(value / step) * step;
 }
 
-/** عدد الأوراق: الوجهان = تقريب عدد الصفحات ÷ 2 لأعلى */
-export function sheetsFor(pages: number, sides: "single" | "double" = "double", copies = 1): number {
-  const safePages = Math.max(0, Math.floor(pages || 0));
-  const perCopy = sides === "double" ? Math.ceil(safePages / 2) : safePages;
-  return perCopy * Math.max(1, copies);
+export function roundTo(value: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
 }
 
-export function calculatePrice(
-  input: PricingInput,
-  config: PricingConfig = defaultPricing,
-): PricingBreakdown {
-  const pages = Math.max(0, Math.floor(input.pages || 0));
-  const copies = Math.max(1, Math.floor(input.copies || 1));
-  const sides = input.sides ?? "double";
+export function sheetsFor(pages: number, sides: "double" | "single" = "double"): number {
+  const safe = Math.max(0, Math.ceil(pages));
+  return sides === "double" ? Math.ceil(safe / 2) : safe;
+}
+
+export function calculatePrice(input: PricingInput, config: PricingConfig): PricingBreakdown {
+  const copies = Math.max(1, input.copies ?? 1);
+  const pages = Math.max(0, input.pages);
   const colorMode = input.colorMode ?? "bw";
-  const sheets = sheetsFor(pages, sides, copies);
+  const binding = input.binding ?? "none";
+  const sheets = sheetsFor(pages);
 
-  const pricePerSheet = config.paperPrice + (colorMode === "color" ? config.printColorPrice : config.printBwPrice);
-  const printAndPaper = sheets * pricePerSheet;
-  const printCost = sheets * (colorMode === "color" ? config.printColorPrice : config.printBwPrice);
-  const paperCost = sheets * config.paperPrice;
-  const bindingCost = input.binding === false ? 0 : config.bindingPrice * copies;
-  const coverCost = input.cover === false ? 0 : config.coverPrice * copies;
-  const wastage = ((printAndPaper + bindingCost + coverCost) * (config.wastagePercent || 0)) / 100;
-  const gross = printAndPaper + bindingCost + coverCost + wastage;
-  const percentDiscount = (gross * (config.discountPercent || 0)) / 100;
-  const discount = (input.manualDiscount ?? 0) + percentDiscount;
-  const net = Math.max(0, gross - discount);
-  const total = roundPrice(net, config.rounding);
+  const pricePerPage = colorMode === "color" ? config.printColorPrice : config.printBwPrice;
+  const printCost = roundTo(pages * copies * pricePerPage);
+  const bindingCost = roundTo(copies * bindingPrice(config, binding));
 
-  return {
-    pages,
-    copies,
-    sides,
-    colorMode,
-    sheets,
-    printCost: round2(printCost),
-    paperCost: round2(paperCost),
-    bindingCost: round2(bindingCost),
-    coverCost: round2(coverCost),
-    wastage: round2(wastage),
-    subtotal: round2(gross),
-    discount: round2(discount),
-    total,
-    rounding: config.rounding,
-  };
-}
+  const subtotal = roundTo(printCost + bindingCost);
+  const discount = roundTo(
+    subtotal * (config.discountPercent / 100) + (input.manualDiscount ?? 0),
+  );
+  const total = roundTo(applyRounding(subtotal - discount, config.rounding));
 
-function round2(n: number) {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+  return { pages, copies, sheets, printCost, bindingCost, subtotal, discount, total };
 }
 
 /** التحقق من صحة نطاقات التقسيم: لا تداخل ولا فقد صفحات */
@@ -122,6 +97,7 @@ export function validateRanges(
 ): { ok: boolean; errors: string[]; uncovered: number[] } {
   const errors: string[] = [];
   const covered = new Set<number>();
+  if (!ranges.length) errors.push("أضف نطاق واحد على الأقل");
   ranges.forEach((range, index) => {
     if (!range.fromPage || !range.toPage || range.fromPage < 1) {
       errors.push(`الجزء ${index + 1}: بداية غير صحيحة`);

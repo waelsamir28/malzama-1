@@ -17,14 +17,14 @@ const categories: Record<string, string> = {
 
 export default async function InventoryPage() {
   const [{ items, movements }, { suppliers }, settings] = await Promise.all([getInventory(), getParties(), getSettings()]);
-  const low = items.filter((item) => item.quantity <= item.reorderLevel);
+  const low = items.filter((item) => item.reorderLevel > 0 && item.quantity <= item.reorderLevel);
   const value = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
 
   return (
     <div>
       <PageHeader
         title="المخزون والخامات"
-        subtitle="الورق والسلك والأغلفة والكرتون والدبابيس وخامات التغليف — توريد وصرف وجرد وتنبيهات انخفاض."
+        subtitle="الغلاف وسلك التكعيب والورق — توريد وصرف وجرد وتنبيهات انخفاض، مع إضافة أي صنف جديد."
         icon="inventory"
       />
 
@@ -41,7 +41,7 @@ export default async function InventoryPage() {
             {items.length ? (
               <div className="space-y-2">
                 {items.map((item) => {
-                  const isLow = item.quantity <= item.reorderLevel;
+                  const isLow = item.reorderLevel > 0 && item.quantity <= item.reorderLevel;
                   return (
                     <div key={item.id} className="soft-card p-2.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">

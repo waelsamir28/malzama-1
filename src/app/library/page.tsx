@@ -1,18 +1,17 @@
 import { HeroBanner } from "@/components/HeroBanner";
 import { LibraryBrowser } from "@/components/LibraryBrowser";
-import { getDashboard, getLibraryBooks, getSettings, getTaxonomy, getTeachers } from "@/lib/data";
+import { getDashboard, getLibraryBooks, getSettings, getTaxonomy } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ q?: string; stage?: string; grade?: string; subject?: string; teacher?: string; new?: string }>;
+type SearchParams = Promise<{ q?: string; stage?: string; grade?: string; subject?: string; new?: string }>;
 
 export default async function LibraryPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const [settings, books, taxonomy, teachers, dashboard] = await Promise.all([
+  const [settings, books, taxonomy, dashboard] = await Promise.all([
     getSettings(),
     getLibraryBooks(),
     getTaxonomy(),
-    getTeachers(),
     getDashboard(),
   ]);
 
@@ -28,10 +27,15 @@ export default async function LibraryPage({ searchParams }: { searchParams: Sear
         key={`${params.q ?? ""}-${params.stage ?? ""}-${params.grade ?? ""}-${params.subject ?? ""}-${params.new ?? ""}`}
         books={books}
         taxonomy={taxonomy}
-        teachers={teachers.map((t) => ({ id: t.id, name: t.name }))}
         currency={settings.currency}
+        defaults={{
+          coverColor: settings.bookCoverColor,
+          coverAccent: settings.bookCoverAccent,
+          coverStyle: settings.bookCoverStyle,
+          partsCount: settings.bookPartsCount,
+        }}
         initialView={storedView as "bookshelf" | "grid" | "list" | "compact"}
-        initialFilters={{ q: params.q, stage: params.stage, grade: params.grade, subject: params.subject, teacher: params.teacher }}
+        initialFilters={{ q: params.q, stage: params.stage, grade: params.grade, subject: params.subject }}
         openNew={params.new === "1"}
       />
     </div>

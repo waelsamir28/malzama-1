@@ -23,6 +23,7 @@ CREATE TABLE `basket_items` (
 	`pages` integer DEFAULT 0 NOT NULL,
 	`quantity` integer DEFAULT 1 NOT NULL,
 	`unit_price` real DEFAULT 0 NOT NULL,
+	`binding` text DEFAULT 'none' NOT NULL,
 	`added_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	FOREIGN KEY (`book_id`) REFERENCES `books`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`part_id`) REFERENCES `book_parts`(`id`) ON UPDATE no action ON DELETE set null
@@ -45,7 +46,6 @@ CREATE TABLE `book_parts` (
 CREATE TABLE `books` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`title` text NOT NULL,
-	`teacher_id` integer,
 	`subject_id` integer,
 	`grade_id` integer,
 	`description` text,
@@ -57,20 +57,12 @@ CREATE TABLE `books` (
 	`cover_color` text DEFAULT '#172554' NOT NULL,
 	`cover_accent` text DEFAULT '#F59E0B' NOT NULL,
 	`cover_style` text DEFAULT 'classic' NOT NULL,
+	`source_file` text,
+	`cover_file` text,
 	`favorite` integer DEFAULT false NOT NULL,
 	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
-	FOREIGN KEY (`teacher_id`) REFERENCES `teachers`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`subject_id`) REFERENCES `subjects`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`grade_id`) REFERENCES `grades`(`id`) ON UPDATE no action ON DELETE set null
-);
---> statement-breakpoint
-CREATE TABLE `customers` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`name` text NOT NULL,
-	`phone` text,
-	`address` text,
-	`notes` text,
-	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `favorites` (
@@ -117,8 +109,6 @@ CREATE TABLE `invoices` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`invoice_number` text NOT NULL,
 	`order_id` integer,
-	`customer_name` text NOT NULL,
-	`customer_phone` text,
 	`payment_type` text DEFAULT 'cash' NOT NULL,
 	`status` text DEFAULT 'paid' NOT NULL,
 	`subtotal` real DEFAULT 0 NOT NULL,
@@ -140,6 +130,7 @@ CREATE TABLE `order_items` (
 	`title` text NOT NULL,
 	`pages` integer DEFAULT 0 NOT NULL,
 	`quantity` integer DEFAULT 1 NOT NULL,
+	`binding` text DEFAULT 'none' NOT NULL,
 	`unit_price` real DEFAULT 0 NOT NULL,
 	`total` real DEFAULT 0 NOT NULL,
 	FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -150,8 +141,6 @@ CREATE TABLE `order_items` (
 CREATE TABLE `orders` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`order_number` text NOT NULL,
-	`customer_name` text NOT NULL,
-	`customer_phone` text,
 	`status` text DEFAULT 'new' NOT NULL,
 	`subtotal` real DEFAULT 0 NOT NULL,
 	`discount` real DEFAULT 0 NOT NULL,
@@ -213,18 +202,21 @@ CREATE TABLE `settings` (
 	`hero_show_stats` integer DEFAULT false NOT NULL,
 	`library_view` text DEFAULT 'bookshelf' NOT NULL,
 	`theme` text DEFAULT 'light' NOT NULL,
-	`paper_price` real DEFAULT 0.9 NOT NULL,
 	`print_bw_price` real DEFAULT 0.35 NOT NULL,
 	`print_color_price` real DEFAULT 1.5 NOT NULL,
-	`binding_price` real DEFAULT 7 NOT NULL,
-	`cover_price` real DEFAULT 4 NOT NULL,
-	`wastage_percent` real DEFAULT 3 NOT NULL,
+	`cover_staple_price` real DEFAULT 6 NOT NULL,
+	`spiral_price` real DEFAULT 8 NOT NULL,
 	`discount_percent` real DEFAULT 0 NOT NULL,
 	`rounding` text DEFAULT '0.25' NOT NULL,
 	`foxit_path` text DEFAULT 'C:\Program Files\Foxit\FoxitPDFReader\FoxitPDFReader.exe' NOT NULL,
 	`default_printer` text DEFAULT 'HP LaserJet M404' NOT NULL,
 	`invoice_footer` text DEFAULT 'شكراً لثقتكم في MALZAMA — الدعم الفني: 01222355769' NOT NULL,
 	`currency` text DEFAULT 'ج.م' NOT NULL,
+	`book_cover_color` text DEFAULT '#172554' NOT NULL,
+	`book_cover_accent` text DEFAULT '#F59E0B' NOT NULL,
+	`book_cover_style` text DEFAULT 'classic' NOT NULL,
+	`book_parts_count` integer DEFAULT 1 NOT NULL,
+	`watch_folder` text,
 	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
 );
 --> statement-breakpoint
@@ -261,15 +253,5 @@ CREATE TABLE `suppliers` (
 	`phone` text,
 	`address` text,
 	`notes` text,
-	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `teachers` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`name` text NOT NULL,
-	`phone` text,
-	`subject_name` text,
-	`notes` text,
-	`color` text DEFAULT '#2563EB' NOT NULL,
 	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
 );

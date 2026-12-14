@@ -57,7 +57,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                           <Badge tone={status.tone}>{status.label}</Badge>
                           <span className="muted text-[10px]">{arDateTime(order.createdAt)}</span>
                         </div>
-                        <p className="mt-1 text-[11px] font-bold">{order.customerName} {order.customerPhone ? <span className="muted font-normal">· {order.customerPhone}</span> : null}</p>
                         <p className="muted mt-0.5 text-[10px]">
                           {order.items.map((item) => `${item.title} ×${item.quantity}`).join(" · ") || "بدون أصناف مسجلة"}
                         </p>

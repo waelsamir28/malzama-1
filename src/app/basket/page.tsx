@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Badge, BookCover, Card, EmptyState, PageHeader } from "@/components/ui";
-import { clearBasket, removeBasketItem, saveBasketAsOrder, updateBasketQty } from "@/lib/actions";
+import { clearBasket, removeBasketItem, saveBasketAsOrder, updateBasketBinding, updateBasketQty } from "@/lib/actions";
 import { getBasket } from "@/lib/data";
+import { BINDING_TYPES, bindingLabel } from "@/lib/pricing";
 import { arNum, egp } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function BasketPage() {
     <div>
       <PageHeader
         title="سلة الطالب"
-        subtitle="اجمع أجزاء من كتب متعددة، احسب الأوراق وتكلفة الطباعة والتجليد، ثم احفظ الطلب."
+        subtitle="اجمع أجزاء من كتب متعددة، اختر نوع التجليد لكل طبعة، احسب الطباعة والتجليد، ثم احفظ الطلب."
         icon="cart"
         actions={
           <>
@@ -35,21 +36,29 @@ export default async function BasketPage() {
             lines.map((line) => (
               <div key={line.id} className="card fade-up flex flex-wrap items-start gap-3 p-3">
                 <BookCover title={line.bookTitle} color={line.coverColor} accent={line.coverAccent} size="md" />
-                <div className="min-w-[200px] flex-1">
+                <div className="min-w-[220px] flex-1">
                   <Link href={`/library/${line.bookId}`} className="text-xs font-extrabold hover:text-royal">{line.title}</Link>
                   <div className="mt-1 flex flex-wrap gap-1">
                     <Badge tone="blue">{arNum(line.pages)} صفحة</Badge>
                     <Badge tone="violet">{arNum(line.breakdown.sheets)} ورقة</Badge>
-                    <Badge tone="slate">{line.breakdown.sides === "double" ? "وجهين" : "وجه واحد"}</Badge>
+                    <Badge tone="slate">{bindingLabel(line.binding)}</Badge>
                   </div>
                   <div className="muted mt-2 grid grid-cols-2 gap-1 text-[10px] sm:grid-cols-3">
-                    <span>الورق: {egp(line.breakdown.paperCost, currency)}</span>
                     <span>الطباعة: {egp(line.breakdown.printCost, currency)}</span>
                     <span>التجليد: {egp(line.breakdown.bindingCost, currency)}</span>
-                    <span>الغلاف: {egp(line.breakdown.coverCost, currency)}</span>
-                    <span>الهالك: {egp(line.breakdown.wastage, currency)}</span>
-                    <span>سعر الجزء: {egp(line.unitPrice, currency)}</span>
+                    <span>قبل الخصم: {egp(line.breakdown.subtotal, currency)}</span>
+                    <span>سعر النسخة: {egp(line.unitPrice, currency)}</span>
                   </div>
+                  <form action={updateBasketBinding} className="mt-2 flex items-center gap-1.5">
+                    <input type="hidden" name="id" value={line.id} />
+                    <span className="muted text-[10px] font-bold">التجليد:</span>
+                    <select name="binding" defaultValue={line.binding} className="select h-8 max-w-[170px] text-[11px]">
+                      {BINDING_TYPES.map((item) => (
+                        <option key={item.value} value={item.value}>{item.label}</option>
+                      ))}
+                    </select>
+                    <button type="submit" className="btn btn-ghost btn-xs h-8" title="تطبيق نوع التجليد"><Icon name="check" size={12} /></button>
+                  </form>
                 </div>
                 <div className="flex items-center gap-2">
                   <form action={updateBasketQty} className="flex items-center gap-1">
@@ -80,12 +89,10 @@ export default async function BasketPage() {
           <Card title="محرك التسعير المستخدم" subtitle="كل الأسعار قابلة للتعديل من الإعدادات" icon="money">
             <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3">
               {[
-                ["سعر الورقة", egp(config.paperPrice, currency)],
-                ["طباعة أسود", egp(config.printBwPrice, currency)],
-                ["طباعة ملونة", egp(config.printColorPrice, currency)],
-                ["التجليد", egp(config.bindingPrice, currency)],
-                ["الغلاف", egp(config.coverPrice, currency)],
-                ["الهالك", `${config.wastagePercent}%`],
+                ["طباعة أسود / صفحة", egp(config.printBwPrice, currency)],
+                ["طباعة لون / صفحة", egp(config.printColorPrice, currency)],
+                ["غلاف + تدبيس / نسخة", egp(config.coverStaplePrice, currency)],
+                ["تكعيب سلك / نسخة", egp(config.spiralPrice, currency)],
                 ["الخصم", `${config.discountPercent}%`],
                 ["التقريب", config.rounding === "none" ? "بدون" : `أقرب ${config.rounding}`],
               ].map(([label, value]) => (
@@ -104,7 +111,7 @@ export default async function BasketPage() {
             <div className="space-y-1.5 text-[11px]">
               {[
                 ["إجمالي الصفحات", `${arNum(totals.pages)} صفحة`],
-                ["إجمالي الأوراق (وجهين)", `${arNum(totals.sheets)} ورقة`],
+                ["أوراق الطباعة (وجهين)", `${arNum(totals.sheets)} ورقة`],
                 ["الإجمالي قبل الخصم", egp(totals.subtotal, currency)],
                 ["الخصم", `- ${egp(totals.discount, currency)}`],
               ].map(([label, value]) => (
@@ -120,17 +127,9 @@ export default async function BasketPage() {
             </div>
           </Card>
 
-          <Card title="حفظ الطلب" subtitle="يتم تخزين السعر التاريخي مع الطلب" icon="orders">
+          <Card title="حفظ الطلب" subtitle="الدفع نقدى — بدون أسماء عملاء. يُخزَّن السعر التاريخي مع الطلب" icon="orders">
             {lines.length ? (
               <form action={saveBasketAsOrder} className="space-y-2.5">
-                <label className="block">
-                  <span className="label">اسم الطالب / العميل</span>
-                  <input name="customerName" className="input" required placeholder="أحمد محمود" />
-                </label>
-                <label className="block">
-                  <span className="label">رقم الهاتف</span>
-                  <input name="customerPhone" className="input" dir="ltr" placeholder="01000000000" />
-                </label>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
                     <span className="label">موعد الاستلام</span>

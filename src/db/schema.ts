@@ -17,7 +17,7 @@ function boolCol(name: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* الهيكل التعليمي                                                     */
+/* الهيكل التعليمي (بدون مدرسين — الكتب خارجية لكل المراحل)            */
 /* ------------------------------------------------------------------ */
 
 export const stages = sqliteTable("stages", {
@@ -48,16 +48,6 @@ export const subjects = sqliteTable("subjects", {
   createdAt: tsCol(),
 });
 
-export const teachers = sqliteTable("teachers", {
-  id: idCol(),
-  name: text("name").notNull(),
-  phone: text("phone"),
-  subjectName: text("subject_name"),
-  notes: text("notes"),
-  color: text("color").notNull().default("#2563EB"),
-  createdAt: tsCol(),
-});
-
 /* ------------------------------------------------------------------ */
 /* المكتبة الرقمية                                                     */
 /* ------------------------------------------------------------------ */
@@ -65,9 +55,6 @@ export const teachers = sqliteTable("teachers", {
 export const books = sqliteTable("books", {
   id: idCol(),
   title: text("title").notNull(),
-  teacherId: integer("teacher_id").references(() => teachers.id, {
-    onDelete: "set null",
-  }),
   subjectId: integer("subject_id").references(() => subjects.id, {
     onDelete: "set null",
   }),
@@ -83,6 +70,9 @@ export const books = sqliteTable("books", {
   coverColor: text("cover_color").notNull().default("#172554"),
   coverAccent: text("cover_accent").notNull().default("#F59E0B"),
   coverStyle: text("cover_style").notNull().default("classic"),
+  // أسماء ملفات PDF المخزّنة داخل data/files (الملف الأصلي + غلاف اختياري)
+  sourceFile: text("source_file"),
+  coverFile: text("cover_file"),
   favorite: boolCol("favorite"),
   createdAt: tsCol(),
 });
@@ -127,23 +117,16 @@ export const basketItems = sqliteTable(
     pages: integer("pages").notNull().default(0),
     quantity: integer("quantity").notNull().default(1),
     unitPrice: real("unit_price").notNull().default(0),
+    // نوع التجليد المختار للسطر: none | cover_staple | spiral
+    binding: text("binding").notNull().default("none"),
     addedAt: tsCol("added_at"),
   },
   (t) => [uniqueIndex("basket_part_unique").on(t.bookId, t.partId)],
 );
 
 /* ------------------------------------------------------------------ */
-/* الأطراف التجارية                                                    */
+/* الأطراف التجارية (بدون أسماء عملاء — الدفع نقدى فقط)                */
 /* ------------------------------------------------------------------ */
-
-export const customers = sqliteTable("customers", {
-  id: idCol(),
-  name: text("name").notNull(),
-  phone: text("phone"),
-  address: text("address"),
-  notes: text("notes"),
-  createdAt: tsCol(),
-});
 
 export const suppliers = sqliteTable("suppliers", {
   id: idCol(),
@@ -180,14 +163,12 @@ export const stockMovements = sqliteTable("stock_movements", {
 });
 
 /* ------------------------------------------------------------------ */
-/* الطلبات والمبيعات                                                   */
+/* الطلبات والمبيعات (بدون أسماء عملاء)                                */
 /* ------------------------------------------------------------------ */
 
 export const orders = sqliteTable("orders", {
   id: idCol(),
   orderNumber: text("order_number").notNull().unique(),
-  customerName: text("customer_name").notNull(),
-  customerPhone: text("customer_phone"),
   status: text("status").notNull().default("new"),
   subtotal: real("subtotal").notNull().default(0),
   discount: real("discount").notNull().default(0),
@@ -212,6 +193,8 @@ export const orderItems = sqliteTable("order_items", {
   title: text("title").notNull(),
   pages: integer("pages").notNull().default(0),
   quantity: integer("quantity").notNull().default(1),
+  // نوع التجليد المختار للسطر: none | cover_staple | spiral
+  binding: text("binding").notNull().default("none"),
   unitPrice: real("unit_price").notNull().default(0),
   total: real("total").notNull().default(0),
 });
@@ -222,8 +205,6 @@ export const invoices = sqliteTable("invoices", {
   orderId: integer("order_id").references(() => orders.id, {
     onDelete: "set null",
   }),
-  customerName: text("customer_name").notNull(),
-  customerPhone: text("customer_phone"),
   paymentType: text("payment_type").notNull().default("cash"),
   status: text("status").notNull().default("paid"),
   subtotal: real("subtotal").notNull().default(0),
@@ -326,12 +307,11 @@ export const settings = sqliteTable("settings", {
   heroShowStats: boolCol("hero_show_stats"),
   libraryView: text("library_view").notNull().default("bookshelf"),
   theme: text("theme").notNull().default("light"),
-  paperPrice: real("paper_price").notNull().default(0.9),
+  // التسعير: سعر صفحة أبيض/أسود + سعر صفحة لون + أنواع التجليد (بدون ورق أو هالك)
   printBwPrice: real("print_bw_price").notNull().default(0.35),
   printColorPrice: real("print_color_price").notNull().default(1.5),
-  bindingPrice: real("binding_price").notNull().default(7),
-  coverPrice: real("cover_price").notNull().default(4),
-  wastagePercent: real("wastage_percent").notNull().default(3),
+  coverStaplePrice: real("cover_staple_price").notNull().default(6),
+  spiralPrice: real("spiral_price").notNull().default(8),
   discountPercent: real("discount_percent").notNull().default(0),
   rounding: text("rounding").notNull().default("0.25"),
   foxitPath: text("foxit_path")
@@ -342,6 +322,13 @@ export const settings = sqliteTable("settings", {
     .notNull()
     .default("شكراً لثقتكم في MALZAMA — الدعم الفني: 01222355769"),
   currency: text("currency").notNull().default("ج.م"),
+  // افتراضيات الكتب (شاشة الكتب في الإعدادات)
+  bookCoverColor: text("book_cover_color").notNull().default("#172554"),
+  bookCoverAccent: text("book_cover_accent").notNull().default("#F59E0B"),
+  bookCoverStyle: text("book_cover_style").notNull().default("classic"),
+  bookPartsCount: integer("book_parts_count").notNull().default(1),
+  // مجلد المراقبة: ملفات PDF الجديدة تظهر جاهزة للاستيراد
+  watchFolder: text("watch_folder"),
   updatedAt: tsCol("updated_at"),
 });
 
@@ -350,7 +337,6 @@ export type BookPart = typeof bookParts.$inferSelect;
 export type Stage = typeof stages.$inferSelect;
 export type Grade = typeof grades.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;
-export type Teacher = typeof teachers.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
@@ -360,7 +346,6 @@ export type BasketItem = typeof basketItems.$inferSelect;
 export type PdfDocument = typeof pdfDocuments.$inferSelect;
 export type PdfSegment = typeof pdfSegments.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
-export type Customer = typeof customers.$inferSelect;
 export type Supplier = typeof suppliers.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type Backup = typeof backups.$inferSelect;

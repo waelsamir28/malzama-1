@@ -50,7 +50,6 @@ export default async function DashboardPage() {
                 <thead>
                   <tr>
                     <th>رقم الطلب</th>
-                    <th>العميل</th>
                     <th>الصفحات</th>
                     <th>الإجمالي</th>
                     <th>الحالة</th>
@@ -65,7 +64,6 @@ export default async function DashboardPage() {
                         <td className="font-bold" dir="ltr">
                           {order.orderNumber}
                         </td>
-                        <td>{order.customerName}</td>
                         <td>{arNum(order.pages)}</td>
                         <td className="font-extrabold">{egp(order.total, settings.currency)}</td>
                         <td>
@@ -152,7 +150,7 @@ export default async function DashboardPage() {
               <BookCover title={book.title} subject={book.subjectName} color={book.coverColor} accent={book.coverAccent} style={book.coverStyle} size="md" />
               <div className="min-w-0">
                 <p className="truncate text-[11px] font-extrabold group-hover:text-royal">{book.title}</p>
-                <p className="muted truncate text-[10px]">{book.teacherName ?? "بدون مدرس"}</p>
+                <p className="muted truncate text-[10px]">{book.gradeName ?? book.subjectName ?? ""}</p>
                 <p className="muted text-[10px]">{arNum(book.parts.length)} جزء · {egp(book.price, settings.currency)}</p>
               </div>
             </Link>

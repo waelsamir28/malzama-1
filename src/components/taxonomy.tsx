@@ -134,7 +134,7 @@ export function SubjectsView({ taxonomy }: { taxonomy: Taxonomy }) {
         </form>
       </Card>
 
-      <Card title="المواد الدراسية" subtitle="مرتبطة بالصفوف والمدرسين والكتب" icon="subject" className="lg:col-span-2">
+      <Card title="المواد الدراسية" subtitle="مرتبطة بالصفوف والكتب" icon="subject" className="lg:col-span-2">
         <div className="overflow-x-auto">
           <table className="table-base">
             <thead>

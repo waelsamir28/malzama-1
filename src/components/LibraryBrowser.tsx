@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { Badge, BookCover, EmptyState } from "@/components/ui";
 import { addToBasket, createBook, toggleFavorite } from "@/lib/actions";
+import { ImportBookModal } from "@/components/ImportBookModal";
 import type { LibraryBook, Taxonomy } from "@/lib/data";
 import { arNum, bookStatusLabel, egp } from "@/lib/format";
 
@@ -20,21 +21,21 @@ const views: { value: View; label: string; icon: IconName }[] = [
 interface Props {
   books: LibraryBook[];
   taxonomy: Taxonomy;
-  teachers: { id: number; name: string }[];
   currency: string;
+  defaults: { coverColor: string; coverAccent: string; coverStyle: string; partsCount: number };
   initialView: View;
-  initialFilters: { q?: string; stage?: string; grade?: string; subject?: string; teacher?: string };
+  initialFilters: { q?: string; stage?: string; grade?: string; subject?: string };
   openNew?: boolean;
 }
 
-export function LibraryBrowser({ books, taxonomy, teachers, currency, initialView, initialFilters, openNew }: Props) {
+export function LibraryBrowser({ books, taxonomy, currency, defaults, initialView, initialFilters, openNew }: Props) {
   const [view, setView] = useState<View>(initialView);
   const [showForm, setShowForm] = useState(Boolean(openNew));
+  const [showImport, setShowImport] = useState(false);
   const [q, setQ] = useState(initialFilters.q ?? "");
   const [stageId, setStageId] = useState(initialFilters.stage ?? "");
   const [gradeId, setGradeId] = useState(initialFilters.grade ?? "");
   const [subjectId, setSubjectId] = useState(initialFilters.subject ?? "");
-  const [teacherId, setTeacherId] = useState(initialFilters.teacher ?? "");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("newest");
 
@@ -69,10 +70,9 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
       if (stageId && book.stageName !== taxonomy.find((s) => String(s.id) === stageId)?.name) return false;
       if (gradeId && String(book.gradeId) !== gradeId) return false;
       if (subjectId && String(book.subjectId) !== subjectId) return false;
-      if (teacherId && String(book.teacherId) !== teacherId) return false;
       if (status !== "all" && book.status !== status) return false;
       if (!query) return true;
-      return [book.title, book.teacherName, book.subjectName, book.gradeName, book.stageName, ...book.parts.map((p) => p.title)]
+      return [book.title, book.description, book.subjectName, book.gradeName, book.stageName, ...book.parts.map((p) => p.title)]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
@@ -90,9 +90,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
       case "pages":
         sorted.sort((a, b) => b.pages - a.pages);
         break;
-      case "teacher":
-        sorted.sort((a, b) => (a.teacherName ?? "").localeCompare(b.teacherName ?? "", "ar"));
-        break;
       case "usage":
         sorted.sort((a, b) => b.printCount - a.printCount);
         break;
@@ -100,7 +97,7 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
         sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
     return sorted;
-  }, [books, q, stageId, gradeId, subjectId, teacherId, status, sort, taxonomy]);
+  }, [books, q, stageId, gradeId, subjectId, status, sort, taxonomy]);
 
   const activeStage = taxonomy.find((stage) => String(stage.id) === stageId);
   const activeGrade = activeStage?.grades.find((grade) => String(grade.id) === gradeId);
@@ -111,7 +108,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
     setStageId("");
     setGradeId("");
     setSubjectId("");
-    setTeacherId("");
     setStatus("all");
   };
 
@@ -198,11 +194,16 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
               </button>
             ))}
           </div>
+          <button type="button" onClick={() => setShowImport(true)} className="btn btn-sun btn-xs">
+            <Icon name="file" size={13} /> استيراد كتاب PDF
+          </button>
           <button type="button" onClick={() => setShowForm((prev) => !prev)} className="btn btn-primary btn-xs">
             <Icon name={showForm ? "x" : "plus"} size={13} /> {showForm ? "إغلاق" : "كتاب جديد"}
           </button>
         </div>
       </div>
+
+      <ImportBookModal open={showImport} onClose={() => setShowImport(false)} taxonomy={taxonomy} defaults={defaults} />
 
       {showForm ? (
         <form action={createBook} className="card fade-up p-4">
@@ -229,15 +230,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
               <input name="price" type="number" min={0} step={0.25} defaultValue={50} className="input" />
             </label>
             <label className="block">
-              <span className="label">المدرس</span>
-              <select name="teacherId" className="select">
-                <option value="">بدون</option>
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
               <span className="label">الصف</span>
               <select name="gradeId" className="select">
                 <option value="">بدون</option>
@@ -257,7 +249,7 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
             </label>
             <label className="block">
               <span className="label">عدد الأجزاء</span>
-              <input name="partsCount" type="number" min={1} max={6} defaultValue={2} className="input" />
+              <input name="partsCount" type="number" min={1} max={10} defaultValue={defaults.partsCount} className="input" />
             </label>
             <label className="block">
               <span className="label">الحالة</span>
@@ -270,12 +262,13 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
             </label>
             <label className="block">
               <span className="label">لون الغلاف</span>
-              <input name="coverColor" type="color" defaultValue="#172554" className="input h-9 p-1" />
+              <input name="coverColor" type="color" defaultValue={defaults.coverColor} className="input h-9 p-1" />
             </label>
             <label className="block">
               <span className="label">لون التمييز</span>
-              <input name="coverAccent" type="color" defaultValue="#F59E0B" className="input h-9 p-1" />
+              <input name="coverAccent" type="color" defaultValue={defaults.coverAccent} className="input h-9 p-1" />
             </label>
+            <input type="hidden" name="coverStyle" value={defaults.coverStyle} />
             <label className="block sm:col-span-2">
               <span className="label">ملاحظات الطباعة</span>
               <input name="printNotes" className="input" placeholder="ورق 80 جرام — غلاف كوشيه — تجليد سلك" />
@@ -300,7 +293,7 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
             <span className="muted pointer-events-none absolute inset-y-0 right-2.5 flex items-center">
               <Icon name="search" size={14} />
             </span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} className="input h-9 pr-8 text-xs" placeholder="بحث فوري: عنوان، مدرس، مادة، جزء..." />
+            <input value={q} onChange={(e) => setQ(e.target.value)} className="input h-9 pr-8 text-xs" placeholder="بحث فوري: عنوان، مادة، صف، جزء..." />
           </label>
           <select value={stageId} onChange={(e) => { setStageId(e.target.value); setGradeId(""); setSubjectId(""); }} className="select h-9 text-xs">
             <option value="">كل المراحل</option>
@@ -320,12 +313,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
               <option key={subject.id} value={subject.id}>{subject.name}</option>
             ))}
           </select>
-          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className="select h-9 text-xs">
-            <option value="">كل المدرسين</option>
-            {teachers.map((teacher) => (
-              <option key={teacher.id} value={teacher.id}>{teacher.name}</option>
-            ))}
-          </select>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className="select h-9 text-xs">
             <option value="all">كل الحالات</option>
             <option value="available">متاح</option>
@@ -339,7 +326,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
             <option value="priceAsc">السعر تصاعدي</option>
             <option value="priceDesc">السعر تنازلي</option>
             <option value="pages">عدد الصفحات</option>
-            <option value="teacher">المدرس</option>
             <option value="usage">الأكثر استخدامًا</option>
           </select>
           <button type="button" onClick={reset} className="btn btn-ghost btn-xs h-9">
@@ -383,7 +369,7 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
                       <Link href={`/library/${book.id}`} className="line-clamp-2 text-[11px] font-extrabold leading-4 group-hover:text-royal">
                         {book.title}
                       </Link>
-                      <p className="muted mt-0.5 truncate text-[10px]">{book.teacherName ?? "—"}</p>
+                      <p className="muted mt-0.5 truncate text-[10px]">{book.gradeName ?? book.subjectName ?? "—"}</p>
                       <div className="mt-1 flex items-center justify-between">
                         <span className="text-[10px] font-black text-royal">{egp(book.price, currency)}</span>
                         <span className="muted text-[9px]">{arNum(book.parts.length)} جزء</span>
@@ -410,7 +396,7 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
                     <Link href={`/library/${book.id}`} className="line-clamp-2 text-xs font-extrabold leading-5 hover:text-royal">{book.title}</Link>
                     <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>
                   </div>
-                  <p className="muted mt-1 text-[10px]">{book.teacherName ?? "بدون مدرس"} · {book.subjectName ?? "بدون مادة"}</p>
+                  <p className="muted mt-1 text-[10px]">{book.gradeName ?? "بدون صف"} · {book.subjectName ?? "بدون مادة"}</p>
                   <p className="muted text-[10px]">{book.gradeName ?? "—"} · {arNum(book.parts.length)} جزء · {arNum(book.pages)} صفحة</p>
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-sm font-black text-royal">{egp(book.price, currency)}</span>
@@ -428,7 +414,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
             <thead>
               <tr>
                 <th>الكتاب</th>
-                <th>المدرس</th>
                 <th>المادة</th>
                 <th>الصف</th>
                 <th>الأجزاء</th>
@@ -449,7 +434,6 @@ export function LibraryBrowser({ books, taxonomy, teachers, currency, initialVie
                         <Link href={`/library/${book.id}`} className="font-bold hover:text-royal">{book.title}</Link>
                       </div>
                     </td>
-                    <td className="muted">{book.teacherName ?? "—"}</td>
                     <td>{book.subjectName ?? "—"}</td>
                     <td className="muted text-[11px]">{book.gradeName ?? "—"}</td>
                     <td>{arNum(book.parts.length)}</td>

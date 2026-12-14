@@ -1,4 +1,6 @@
 import { Icon } from "@/components/icons";
+import { PrinterPicker } from "@/components/PrinterPicker";
+import { WatchFolderField } from "@/components/WatchFolderField";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { createBackup, deleteBackup, restoreSettingsFromBackup, updateSettings } from "@/lib/actions";
 import { getBackups, getDashboard, getSettings } from "@/lib/data";
@@ -13,7 +15,7 @@ export default async function SettingsPage() {
     <div>
       <PageHeader
         title="الإعدادات"
-        subtitle="بيانات البرنامج، بانر الهوية، المظهر، أسعار الطباعة والتجليد، Foxit، الفواتير والنسخ الاحتياطي."
+        subtitle="بيانات البرنامج، بانر الهوية، المظهر، التسعير، الكتب، الطابعات، Foxit والنسخ الاحتياطي."
         icon="settings"
         actions={
           <a href="#backup" className="btn btn-ghost">
@@ -90,15 +92,13 @@ export default async function SettingsPage() {
             </div>
           </Card>
 
-          <Card title="محرك التسعير" subtitle="الورق والطباعة والتجليد والهالك والخصم والتقريب" icon="money">
+          <Card title="محرك التسعير" subtitle="سعر الصفحة (أبيض/أسود أو لون) + أنواع التجليد + الخصم والتقريب" icon="money">
             <div className="grid gap-2.5 sm:grid-cols-3">
               {[
-                { name: "paperPrice", label: "سعر الورقة", value: settings.paperPrice },
-                { name: "printBwPrice", label: "طباعة أسود / ورقة", value: settings.printBwPrice },
-                { name: "printColorPrice", label: "طباعة ملون / ورقة", value: settings.printColorPrice },
-                { name: "bindingPrice", label: "التجليد / نسخة", value: settings.bindingPrice },
-                { name: "coverPrice", label: "الغلاف / نسخة", value: settings.coverPrice },
-                { name: "wastagePercent", label: "الهالك %", value: settings.wastagePercent },
+                { name: "printBwPrice", label: "طباعة أبيض/أسود / صفحة", value: settings.printBwPrice },
+                { name: "printColorPrice", label: "طباعة لون / صفحة", value: settings.printColorPrice },
+                { name: "coverStaplePrice", label: "غلاف + تدبيس / نسخة", value: settings.coverStaplePrice },
+                { name: "spiralPrice", label: "تكعيب سلك / نسخة", value: settings.spiralPrice },
                 { name: "discountPercent", label: "خصم عام %", value: settings.discountPercent },
               ].map((field) => (
                 <label key={field.name} className="block">
@@ -117,16 +117,54 @@ export default async function SettingsPage() {
               </label>
             </div>
             <p className="muted mt-2 text-[10px] leading-5">
-              الطباعة على الوجهين تحسب الأوراق = تقريب (عدد الصفحات ÷ 2) لأعلى. تُحفظ الأسعار التاريخية مع كل طلب وفاتورة.
+              لكل سطر في السلة يختار العميل نوع التجليد: بدون، غلاف + تدبيس، أو تكعيب سلك. تُحفظ الأسعار التاريخية مع كل طلب وفاتورة.
             </p>
+          </Card>
+
+          <Card title="الكتب" subtitle="الأغلفة، عدد الأجزاء الافتراضي، شكل العرض، ومجلد المراقبة" icon="library">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="label">لون الغلاف الافتراضي</span>
+                <input name="bookCoverColor" type="color" defaultValue={settings.bookCoverColor} className="input h-9 p-1" />
+              </label>
+              <label className="block">
+                <span className="label">لون التمييز الافتراضي</span>
+                <input name="bookCoverAccent" type="color" defaultValue={settings.bookCoverAccent} className="input h-9 p-1" />
+              </label>
+              <label className="block">
+                <span className="label">نمط الغلاف</span>
+                <select name="bookCoverStyle" defaultValue={settings.bookCoverStyle} className="select">
+                  <option value="classic">كلاسيك</option>
+                  <option value="grid">شبكي</option>
+                  <option value="waves">موجي</option>
+                  <option value="arc">قوسي</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="label">عدد الأجزاء الافتراضي</span>
+                <input name="bookPartsCount" type="number" min={1} max={10} defaultValue={settings.bookPartsCount} className="input" />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="label">شكل عرض المكتبة</span>
+                <select name="libraryView" defaultValue={settings.libraryView} className="select">
+                  <option value="bookshelf">رفوف</option>
+                  <option value="grid">بطاقات</option>
+                  <option value="list">جدول</option>
+                  <option value="compact">مختصر</option>
+                </select>
+              </label>
+              <div className="sm:col-span-2">
+                <WatchFolderField defaultValue={settings.watchFolder} />
+              </div>
+            </div>
           </Card>
 
           <Card title="الطباعة و Foxit" subtitle="الطابعة الافتراضية ومسار Foxit المحفوظ" icon="printer">
             <div className="space-y-2.5">
-              <label className="block">
-                <span className="label">الطابعة الافتراضية</span>
-                <input name="defaultPrinter" defaultValue={settings.defaultPrinter} className="input" />
-              </label>
+              <div className="block">
+                <span className="label">الطابعة الافتراضية (طابعات Windows)</span>
+                <PrinterPicker name="defaultPrinter" defaultValue={settings.defaultPrinter} />
+              </div>
               <label className="block">
                 <span className="label">مسار Foxit PDF Reader</span>
                 <input name="foxitPath" defaultValue={settings.foxitPath} className="input" dir="ltr" />
@@ -204,7 +242,7 @@ export default async function SettingsPage() {
         <div className="grid gap-2 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["إصدار الواجهة", "MALZAMA Web 1.0.0"],
-            ["قاعدة البيانات", "PostgreSQL + Drizzle ORM"],
+            ["قاعدة البيانات", "SQLite مدمجة (better-sqlite3)"],
             ["نسخة Windows", "Setup / Portable — x64"],
             ["المطور والدعم", `${settings.supportName} — ${settings.supportPhone}`],
           ].map(([label, value]) => (

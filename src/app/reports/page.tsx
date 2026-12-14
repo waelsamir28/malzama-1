@@ -9,14 +9,13 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage() {
   const [reports, settings] = await Promise.all([getReports(), getSettings()]);
   const maxPages = Math.max(1, ...reports.pagesBySubject.map((row) => row.pages));
-  const maxTeacherPages = Math.max(1, ...reports.topTeachers.map((row) => row.pagesTotal));
   const maxMonth = Math.max(1, ...reports.monthly.map((row) => row.total));
 
   return (
     <div>
       <PageHeader
         title="التقارير والإحصائيات"
-        subtitle="المبيعات والأرباح واستهلاك الورق وأكثر الكتب والمدرسين طلبًا والطلبات المتأخرة."
+        subtitle="المبيعات والأرباح واستهلاك الورق وأكثر الكتب طلبًا والطلبات المتأخرة."
         icon="reports"
         actions={
           <>
@@ -84,20 +83,6 @@ export default async function ReportsPage() {
           </div>
         </Card>
 
-        <Card title="أكثر المدرسين طلبًا" subtitle="حسب إجمالي الصفحات" icon="teacher">
-          <div className="space-y-2.5">
-            {reports.topTeachers.map((row) => (
-              <div key={row.name}>
-                <div className="mb-1 flex items-center justify-between text-[11px]">
-                  <span className="font-bold">{row.name}</span>
-                  <span className="muted">{arNum(row.booksCount)} كتاب</span>
-                </div>
-                <Meter value={row.pagesTotal} max={maxTeacherPages} tone="emerald" />
-              </div>
-            ))}
-          </div>
-        </Card>
-
         <Card title="الطلبات المتأخرة" subtitle="تجاوزت موعد الاستلام" icon="alert">
           {reports.lateOrders.length ? (
             <div className="space-y-2">
@@ -105,7 +90,7 @@ export default async function ReportsPage() {
                 <div key={order.id} className="soft-card flex items-center justify-between gap-2 px-2.5 py-2">
                   <div>
                     <p className="text-[11px] font-extrabold" dir="ltr">{order.orderNumber}</p>
-                    <p className="muted text-[10px]">{order.customerName} · {order.dueDate ? arDate(order.dueDate) : "—"}</p>
+                    <p className="muted text-[10px]">{order.dueDate ? arDate(order.dueDate) : "—"}</p>
                   </div>
                   <Badge tone="rose">{egp(order.total, settings.currency)}</Badge>
                 </div>

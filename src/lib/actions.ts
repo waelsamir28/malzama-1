@@ -7,7 +7,6 @@ import {
   basketItems,
   bookParts,
   books,
-  customers,
   grades,
   inventoryItems,
   invoiceItems,
@@ -22,7 +21,6 @@ import {
   stockMovements,
   subjects,
   suppliers,
-  teachers,
 } from "@/db/schema";
 import { ensureSeeded } from "@/db/seed";
 import { calculatePrice, type PricingConfig } from "@/lib/pricing";
@@ -52,12 +50,10 @@ async function priceConfig(): Promise<PricingConfig & { currency: string }> {
   const rows = await db.select().from(settings).limit(1);
   const s = rows[0];
   return {
-    paperPrice: s?.paperPrice ?? 0.9,
     printBwPrice: s?.printBwPrice ?? 0.35,
     printColorPrice: s?.printColorPrice ?? 1.5,
-    bindingPrice: s?.bindingPrice ?? 7,
-    coverPrice: s?.coverPrice ?? 4,
-    wastagePercent: s?.wastagePercent ?? 3,
+    coverStaplePrice: s?.coverStaplePrice ?? 6,
+    spiralPrice: s?.spiralPrice ?? 8,
     discountPercent: s?.discountPercent ?? 0,
     rounding: (["none", "0.25", "0.5", "1"].includes(s?.rounding ?? "") ? s.rounding : "0.25") as PricingConfig["rounding"],
     currency: s?.currency ?? "ج.م",
@@ -76,7 +72,6 @@ export async function createBook(fd: FormData) {
     .insert(books)
     .values({
       title,
-      teacherId: num(fd, "teacherId") || null,
       subjectId: num(fd, "subjectId") || null,
       gradeId: num(fd, "gradeId") || null,
       description: str(fd, "description") || null,
@@ -118,7 +113,6 @@ export async function updateBook(fd: FormData) {
     .update(books)
     .set({
       title,
-      teacherId: num(fd, "teacherId") || null,
       subjectId: num(fd, "subjectId") || null,
       gradeId: num(fd, "gradeId") || null,
       description: str(fd, "description") || null,
@@ -231,27 +225,6 @@ export async function deleteSubject(fd: FormData) {
   refresh();
 }
 
-export async function createTeacher(fd: FormData) {
-  const name = str(fd, "name");
-  if (!name) return;
-  await db.insert(teachers).values({
-    name,
-    phone: str(fd, "phone") || null,
-    subjectName: str(fd, "subjectName") || null,
-    notes: str(fd, "notes") || null,
-    color: str(fd, "color", "#2563EB"),
-  });
-  await log("teacher", `تمت إضافة مدرس: ${name}`);
-  refresh();
-}
-
-export async function deleteTeacher(fd: FormData) {
-  const id = num(fd, "id");
-  if (!id) return;
-  await db.delete(teachers).where(eq(teachers.id, id));
-  refresh();
-}
-
 /* ------------------------------- السلة ------------------------------- */
 
 export async function addToBasket(fd: FormData) {
@@ -313,9 +286,15 @@ export async function clearBasket() {
   refresh();
 }
 
+export async function updateBasketBinding(fd: FormData) {
+  const id = num(fd, "id");
+  const binding = str(fd, "binding", "none");
+  if (!id || !["none", "cover_staple", "spiral"].includes(binding)) return;
+  await db.update(basketItems).set({ binding }).where(eq(basketItems.id, id));
+  refresh();
+}
+
 export async function saveBasketAsOrder(fd: FormData) {
-  const customerName = str(fd, "customerName");
-  if (!customerName) return;
   const config = await priceConfig();
   const items = await db.select().from(basketItems);
   if (!items.length) return;
@@ -325,7 +304,10 @@ export async function saveBasketAsOrder(fd: FormData) {
   let total = 0;
   let pagesTotal = 0;
   const lines = items.map((item) => {
-    const breakdown = calculatePrice({ pages: item.pages, copies: item.quantity }, config);
+    const breakdown = calculatePrice(
+      { pages: item.pages, copies: item.quantity, binding: item.binding as "none" | "cover_staple" | "spiral" },
+      config,
+    );
     subtotal += breakdown.subtotal;
     discount += breakdown.discount;
     total += breakdown.total;
@@ -341,8 +323,6 @@ export async function saveBasketAsOrder(fd: FormData) {
     .insert(orders)
     .values({
       orderNumber: `MZ-${Date.now().toString().slice(-6)}`,
-      customerName,
-      customerPhone: str(fd, "customerPhone") || null,
       status: "new",
       subtotal: Math.round(subtotal * 100) / 100,
       discount: Math.round(discount * 100) / 100,
@@ -361,13 +341,14 @@ export async function saveBasketAsOrder(fd: FormData) {
       title: item.title,
       pages: item.pages,
       quantity: item.quantity,
+      binding: item.binding,
       unitPrice: item.unitPrice,
       total: lineTotal,
     })),
   );
 
   await db.delete(basketItems);
-  await log("order", `تم إنشاء طلب ${order.orderNumber} للعميل ${customerName}`);
+  await log("order", `تم إنشاء طلب ${order.orderNumber}`);
   refresh();
   redirect(`/orders?created=${order.id}`);
 }
@@ -407,8 +388,6 @@ export async function createInvoiceFromOrder(fd: FormData) {
     .values({
       invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
       orderId: order.id,
-      customerName: order.customerName,
-      customerPhone: order.customerPhone,
       paymentType,
       status: paidValue >= total ? "paid" : paidValue > 0 ? "partial" : "unpaid",
       subtotal: order.subtotal,
@@ -511,21 +490,6 @@ export async function deleteInventoryItem(fd: FormData) {
 }
 
 /* ------------------------------- العملاء والموردون ------------------------------- */
-
-export async function createCustomer(fd: FormData) {
-  const name = str(fd, "name");
-  if (!name) return;
-  await db.insert(customers).values({ name, phone: str(fd, "phone") || null, address: str(fd, "address") || null, notes: str(fd, "notes") || null });
-  await log("customer", `تمت إضافة عميل: ${name}`);
-  refresh();
-}
-
-export async function deleteCustomer(fd: FormData) {
-  const id = num(fd, "id");
-  if (!id) return;
-  await db.delete(customers).where(eq(customers.id, id));
-  refresh();
-}
 
 export async function createSupplier(fd: FormData) {
   const name = str(fd, "name");
@@ -665,18 +629,24 @@ export async function updateSettings(fd: FormData) {
     heroImageUrl: str(fd, "heroImageUrl") || null,
     heroShowStats: fd.get("heroShowStats") === "on",
     theme: str(fd, "theme", "light"),
-    paperPrice: Math.max(0, num(fd, "paperPrice", 0.9)),
+    libraryView: ["bookshelf", "grid", "list", "compact"].includes(str(fd, "libraryView")) ? str(fd, "libraryView") : "bookshelf",
     printBwPrice: Math.max(0, num(fd, "printBwPrice", 0.35)),
     printColorPrice: Math.max(0, num(fd, "printColorPrice", 1.5)),
-    bindingPrice: Math.max(0, num(fd, "bindingPrice", 7)),
-    coverPrice: Math.max(0, num(fd, "coverPrice", 4)),
-    wastagePercent: Math.max(0, num(fd, "wastagePercent", 3)),
+    coverStaplePrice: Math.max(0, num(fd, "coverStaplePrice", 6)),
+    spiralPrice: Math.max(0, num(fd, "spiralPrice", 8)),
     discountPercent: Math.max(0, num(fd, "discountPercent", 0)),
     rounding: str(fd, "rounding", "0.25"),
     foxitPath: str(fd, "foxitPath", ""),
     defaultPrinter: str(fd, "defaultPrinter", ""),
     invoiceFooter: str(fd, "invoiceFooter", ""),
     currency: str(fd, "currency", "ج.م"),
+    // افتراضيات الكتب
+    bookCoverColor: str(fd, "bookCoverColor", "#172554"),
+    bookCoverAccent: str(fd, "bookCoverAccent", "#F59E0B"),
+    bookCoverStyle: str(fd, "bookCoverStyle", "classic"),
+    bookPartsCount: Math.min(10, Math.max(1, num(fd, "bookPartsCount", 1))),
+    // مجلد المراقبة (يُقرأ منه في المتصفح داخل التطبيق)
+    watchFolder: str(fd, "watchFolder") || null,
     updatedAt: new Date(),
   };
   if (rows.length) {
@@ -707,7 +677,6 @@ export async function createBackup(fd: FormData) {
       (select count(*) from books) as books,
       (select count(*) from orders) as orders,
       (select count(*) from invoices) as invoices,
-      (select count(*) from customers) as customers,
       (select count(*) from inventory_items) as inventory
   `)) as Record<string, string | number>[];
   const row = countRows[0] ?? {};

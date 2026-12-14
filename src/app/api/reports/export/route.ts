@@ -20,13 +20,11 @@ export async function GET() {
   lines.push(csvRow(["إجمالي المبيعات", reports.totals.total, "المحصّل", reports.totals.paid, "المستحق", reports.totals.due]));
   lines.push("");
   lines.push(csvRow(["الفواتير"]));
-  lines.push(csvRow(["رقم الفاتورة", "العميل", "الهاتف", "النوع", "الحالة", "الإجمالي", "المدفوع", "المتبقي", "التاريخ"]));
+  lines.push(csvRow(["رقم الفاتورة", "النوع", "الحالة", "الإجمالي", "المدفوع", "المتبقي", "التاريخ"]));
   for (const invoice of invoices) {
     lines.push(
       csvRow([
         invoice.invoiceNumber,
-        invoice.customerName,
-        invoice.customerPhone ?? "",
         invoice.paymentType === "cash" ? "نقدي" : "آجل",
         invoice.status,
         invoice.total,
@@ -38,9 +36,9 @@ export async function GET() {
   }
   lines.push("");
   lines.push(csvRow(["الطلبات"]));
-  lines.push(csvRow(["رقم الطلب", "العميل", "الحالة", "الصفحات", "الإجمالي", "الخصم", "الاستلام"]));
+  lines.push(csvRow(["رقم الطلب", "الحالة", "الصفحات", "الإجمالي", "الخصم", "الاستلام"]));
   for (const order of orders) {
-    lines.push(csvRow([order.orderNumber, order.customerName, order.status, order.pages, order.total, order.discount, order.dueDate ?? ""]));
+    lines.push(csvRow([order.orderNumber, order.status, order.pages, order.total, order.discount, order.dueDate ?? ""]));
   }
   lines.push("");
   lines.push(csvRow(["المبيعات الشهرية"]));

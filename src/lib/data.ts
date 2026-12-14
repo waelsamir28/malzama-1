@@ -5,7 +5,6 @@ import {
   books,
   bookParts,
   basketItems,
-  customers,
   grades,
   inventoryItems,
   invoiceItems,
@@ -20,7 +19,6 @@ import {
   stockMovements,
   subjects,
   suppliers,
-  teachers,
   type Settings,
 } from "@/db/schema";
 import { ensureSeeded } from "@/db/seed";
@@ -52,12 +50,10 @@ export async function getSettings(): Promise<Settings> {
 
 export function pricingFromSettings(s: Settings): PricingConfig {
   return {
-    paperPrice: s.paperPrice,
     printBwPrice: s.printBwPrice,
     printColorPrice: s.printColorPrice,
-    bindingPrice: s.bindingPrice,
-    coverPrice: s.coverPrice,
-    wastagePercent: s.wastagePercent,
+    coverStaplePrice: s.coverStaplePrice,
+    spiralPrice: s.spiralPrice,
     discountPercent: s.discountPercent,
     rounding: (["none", "0.25", "0.5", "1"].includes(s.rounding) ? s.rounding : "0.25") as PricingConfig["rounding"],
   };
@@ -87,9 +83,8 @@ export interface LibraryBook {
   printCount: number;
   printNotes: string | null;
   createdAt: Date;
-  teacherId: number | null;
-  teacherName: string | null;
-  teacherColor: string | null;
+  sourceFile: string | null;
+  coverFile: string | null;
   subjectId: number | null;
   subjectName: string | null;
   gradeId: number | null;
@@ -116,9 +111,8 @@ export async function getLibraryBooks(): Promise<LibraryBook[]> {
       printCount: books.printCount,
       printNotes: books.printNotes,
       createdAt: books.createdAt,
-      teacherId: books.teacherId,
-      teacherName: teachers.name,
-      teacherColor: teachers.color,
+      sourceFile: books.sourceFile,
+      coverFile: books.coverFile,
       subjectId: books.subjectId,
       subjectName: subjects.name,
       gradeId: books.gradeId,
@@ -127,7 +121,6 @@ export async function getLibraryBooks(): Promise<LibraryBook[]> {
       stageColor: stages.color,
     })
     .from(books)
-    .leftJoin(teachers, eq(books.teacherId, teachers.id))
     .leftJoin(subjects, eq(books.subjectId, subjects.id))
     .leftJoin(grades, eq(books.gradeId, grades.id))
     .leftJoin(stages, eq(grades.stageId, stages.id))
@@ -174,27 +167,6 @@ export async function getTaxonomy() {
 
 export type Taxonomy = Awaited<ReturnType<typeof getTaxonomy>>;
 
-export async function getTeachers() {
-  await ensureSeeded();
-  const rows = await db
-    .select({
-      id: teachers.id,
-      name: teachers.name,
-      phone: teachers.phone,
-      subjectName: teachers.subjectName,
-      notes: teachers.notes,
-      color: teachers.color,
-      createdAt: teachers.createdAt,
-      booksCount: sql<number>`count(distinct ${books.id})`,
-      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)`,
-    })
-    .from(teachers)
-    .leftJoin(books, eq(books.teacherId, teachers.id))
-    .groupBy(teachers.id)
-    .orderBy(asc(teachers.id));
-  return rows;
-}
-
 export async function getDashboard() {
   await ensureSeeded();
   const [bookStats] = await db
@@ -237,7 +209,7 @@ export async function getDashboard() {
   const lowStock = await db
     .select()
     .from(inventoryItems)
-    .where(sql`${inventoryItems.quantity} <= ${inventoryItems.reorderLevel}`)
+    .where(sql`${inventoryItems.quantity} <= ${inventoryItems.reorderLevel} and ${inventoryItems.reorderLevel} > 0`)
     .orderBy(asc(inventoryItems.quantity));
 
   const recentActivities = await db.select().from(activities).orderBy(desc(activities.createdAt)).limit(6);
@@ -251,10 +223,8 @@ export async function getDashboard() {
       printCount: books.printCount,
       coverColor: books.coverColor,
       coverAccent: books.coverAccent,
-      teacherName: teachers.name,
     })
     .from(books)
-    .leftJoin(teachers, eq(books.teacherId, teachers.id))
     .orderBy(desc(books.printCount))
     .limit(5);
 
@@ -292,6 +262,7 @@ export interface BasketLine {
   pages: number;
   quantity: number;
   unitPrice: number;
+  binding: string;
   bookTitle: string;
   coverColor: string;
   coverAccent: string;
@@ -316,6 +287,7 @@ export async function getBasket(): Promise<{
       pages: basketItems.pages,
       quantity: basketItems.quantity,
       unitPrice: basketItems.unitPrice,
+      binding: basketItems.binding,
       bookTitle: books.title,
       coverColor: books.coverColor,
       coverAccent: books.coverAccent,
@@ -325,7 +297,10 @@ export async function getBasket(): Promise<{
     .orderBy(asc(basketItems.addedAt));
 
   const lines: BasketLine[] = rows.map((row) => {
-    const breakdown = calculatePrice({ pages: row.pages, copies: row.quantity }, config);
+    const breakdown = calculatePrice(
+      { pages: row.pages, copies: row.quantity, binding: row.binding as "none" | "cover_staple" | "spiral" },
+      config,
+    );
     return {
       ...row,
       bookTitle: row.bookTitle ?? row.title,
@@ -437,21 +412,8 @@ export async function getPrintJobs() {
 
 export async function getParties() {
   await ensureSeeded();
-  const customerRows = await db.select().from(customers).orderBy(asc(customers.name));
   const supplierRows = await db.select().from(suppliers).orderBy(asc(suppliers.name));
-  const invoiceRows = await db.select().from(invoices);
-  return {
-    customers: customerRows.map((customer) => {
-      const related = invoiceRows.filter((i) => i.customerName === customer.name);
-      return {
-        ...customer,
-        invoicesCount: related.length,
-        totalSpent: related.reduce((sum, i) => sum + i.total, 0),
-        balance: related.reduce((sum, i) => sum + i.due, 0),
-      };
-    }),
-    suppliers: supplierRows,
-  };
+  return { suppliers: supplierRows };
 }
 
 export async function getPdfDocuments() {
@@ -496,19 +458,6 @@ export async function getReports() {
     monthly.set(key, existing);
   }
 
-  const topTeachers = await db
-    .select({
-      name: teachers.name,
-      color: teachers.color,
-      booksCount: sql<number>`count(${books.id})`,
-      pagesTotal: sql<number>`coalesce(sum(${books.pages}), 0)`,
-    })
-    .from(teachers)
-    .leftJoin(books, eq(books.teacherId, teachers.id))
-    .groupBy(teachers.id)
-    .orderBy(desc(sql`coalesce(sum(${books.pages}), 0)`))
-    .limit(6);
-
   const statusBreakdown = orderRows.reduce<Record<string, number>>((acc, order) => {
     acc[order.status] = (acc[order.status] ?? 0) + 1;
     return acc;
@@ -546,7 +495,6 @@ export async function getReports() {
 
   return {
     monthly: Array.from(monthly.values()),
-    topTeachers,
     statusBreakdown,
     paperSheets: paperUsage?.sheets ?? 0,
     pagesBySubject,

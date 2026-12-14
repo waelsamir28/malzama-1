@@ -24,7 +24,6 @@ const groups: NavGroup[] = [
       { href: "/stages", label: "المراحل التعليمية", icon: "stage" },
       { href: "/grades", label: "الصفوف الدراسية", icon: "grade" },
       { href: "/subjects", label: "المواد الدراسية", icon: "subject" },
-      { href: "/teachers", label: "المدرسون", icon: "teacher" },
     ],
   },
   {
@@ -46,7 +45,6 @@ const groups: NavGroup[] = [
   {
     title: "الأطراف",
     items: [
-      { href: "/customers", label: "العملاء", icon: "customers" },
       { href: "/suppliers", label: "الموردون", icon: "suppliers" },
       { href: "/reports", label: "التقارير", icon: "reports" },
     ],
@@ -210,7 +208,7 @@ export function Shell({ businessName, supportName, supportPhone, defaultPrinter,
               <input
                 name="q"
                 className="input h-9 pr-9 text-xs"
-                placeholder="ابحث في الكتب، المدرسين، المواد، الصفوف..."
+                placeholder="ابحث في الكتب، المواد، الصفوف..."
                 aria-label="البحث العام"
               />
             </form>
@@ -249,7 +247,7 @@ export function Shell({ businessName, supportName, supportPhone, defaultPrinter,
                     ))}
                     {!notifications.length ? <p className="muted p-2 text-[11px]">لا توجد إشعارات جديدة</p> : null}
                   </div>
-                  <p className="muted mt-1 px-2 py-1 text-[10px]">قطة الطباعة الافتراضية: {defaultPrinter}</p>
+                  <p className="muted mt-1 px-2 py-1 text-[10px]">طابعة الطباعة الافتراضية: {defaultPrinter}</p>
                 </div>
               </details>
 

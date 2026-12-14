@@ -44,9 +44,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
         <div className="grid gap-3 border-b p-4 sm:grid-cols-3" style={{ borderColor: "var(--line)" }}>
           <div>
-            <p className="muted text-[10px]">العميل</p>
-            <p className="text-sm font-extrabold">{invoice.customerName}</p>
-            <p className="muted text-[10px]" dir="ltr">{invoice.customerPhone ?? "—"}</p>
+            <p className="muted text-[10px]">عدد الأصناف</p>
+            <p className="text-sm font-extrabold">{invoice.items.length}</p>
+            <p className="muted text-[10px]">مرتبطة بالطلب</p>
           </div>
           <div>
             <p className="muted text-[10px]">نوع السداد</p>

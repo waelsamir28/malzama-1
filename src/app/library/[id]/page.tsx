@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { Badge, BookCover, Card, EmptyState, PageHeader } from "@/components/ui";
 import { addBookPart, addToBasket, deleteBook, deleteBookPart, toggleFavorite, updateBook } from "@/lib/actions";
-import { getBook, getPdfDocuments, getSettings, getTaxonomy, getTeachers } from "@/lib/data";
+import { getBook, getPdfDocuments, getSettings, getTaxonomy } from "@/lib/data";
 import { arDate, arNum, bookStatusLabel, egp } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +20,10 @@ export default async function BookDetailsPage({
   const bookId = Number(id);
   if (!Number.isFinite(bookId)) notFound();
 
-  const [book, settings, taxonomy, teachers, documents] = await Promise.all([
+  const [book, settings, taxonomy, documents] = await Promise.all([
     getBook(bookId),
     getSettings(),
     getTaxonomy(),
-    getTeachers(),
     getPdfDocuments(),
   ]);
   if (!book) notFound();
@@ -37,7 +36,7 @@ export default async function BookDetailsPage({
     <div className="space-y-5">
       <PageHeader
         title={book.title}
-        subtitle={`${book.teacherName ?? "بدون مدرس"} · ${book.subjectName ?? "بدون مادة"} · ${book.gradeName ?? "بدون صف"}`}
+        subtitle={`${book.subjectName ?? "بدون مادة"} · ${book.gradeName ?? "بدون صف"}`}
         icon="library"
         actions={
           <>
@@ -96,6 +95,20 @@ export default async function BookDetailsPage({
               ))}
             </div>
             {book.description ? <p className="muted w-full text-[11px] leading-6">{book.description}</p> : null}
+            {book.sourceFile || book.coverFile ? (
+              <div className="flex w-full flex-wrap gap-1.5">
+                {book.sourceFile ? (
+                  <a href={`/api/files/${book.id}?kind=source`} className="btn btn-ghost btn-xs flex-1" download>
+                    <Icon name="download" size={12} /> الملف الأصلي
+                  </a>
+                ) : null}
+                {book.coverFile ? (
+                  <a href={`/api/files/${book.id}?kind=cover`} className="btn btn-ghost btn-xs flex-1" download>
+                    <Icon name="download" size={12} /> الغلاف
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
             <form action={deleteBook} className="w-full">
               <input type="hidden" name="id" value={book.id} />
               <button type="submit" className="btn btn-danger w-full">
@@ -112,13 +125,6 @@ export default async function BookDetailsPage({
               <label className="block sm:col-span-2">
                 <span className="label">اسم الكتاب</span>
                 <input name="title" defaultValue={book.title} className="input" required />
-              </label>
-              <label className="block">
-                <span className="label">المدرس</span>
-                <select name="teacherId" defaultValue={book.teacherId ?? ""} className="select">
-                  <option value="">بدون</option>
-                  {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
               </label>
               <label className="block">
                 <span className="label">الصف</span>

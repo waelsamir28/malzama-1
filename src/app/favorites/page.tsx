@@ -27,7 +27,7 @@ export default async function FavoritesPage() {
               <BookCover title={book.title} subject={book.subjectName} color={book.coverColor} accent={book.coverAccent} style={book.coverStyle} size="md" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link href={`/library/${book.id}`} className="line-clamp-2 text-xs font-extrabold leading-5 hover:text-royal">{book.title}</Link>
-                <p className="muted mt-1 text-[10px]">{book.teacherName ?? "—"} · {book.gradeName ?? "—"}</p>
+                <p className="muted mt-1 text-[10px]">{book.gradeName ?? "—"}{book.subjectName ? ` · ${book.subjectName}` : ""}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge tone="blue">{arNum(book.parts.length)} جزء</Badge>
                   <Badge tone="violet">{arNum(book.pages)} صفحة</Badge>

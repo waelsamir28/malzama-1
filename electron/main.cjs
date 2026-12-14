@@ -3,7 +3,7 @@
  * يشغّل خادم Next.js الداخلي (server.js) كعملية منفصلة بـ ELECTRON_RUN_AS_NODE
  * ثم يفتح النافذة على عنوانه المحلي. قاعدة البيانات SQLite مدمجة في مجلد بيانات المستخدم.
  */
-const { app, BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -115,6 +115,7 @@ async function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
 
@@ -147,6 +148,38 @@ function stopServer() {
     serverProcess = null;
   }
 }
+
+/* ------------------ IPC: طابعات Windows ومجلد المراقبة ------------------ */
+
+ipcMain.handle("printers:list", async () => {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return [];
+    const printers = await mainWindow.webContents.getPrintersAsync();
+    return printers.map((printer) => ({
+      name: printer.name,
+      displayName: printer.displayName || printer.name,
+      isDefault: Boolean(printer.isDefault),
+      status: printer.status,
+    }));
+  } catch (error) {
+    console.error("[MALZAMA printers]", error);
+    return [];
+  }
+});
+
+ipcMain.handle("dialog:pickFolder", async () => {
+  try {
+    const result = await dialog.showOpenDialog(mainWindow ?? undefined, {
+      title: "اختر مجلد مراقبة ملفات PDF",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (result.canceled || !result.filePaths.length) return null;
+    return result.filePaths[0];
+  } catch (error) {
+    console.error("[MALZAMA pickFolder]", error);
+    return null;
+  }
+});
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
